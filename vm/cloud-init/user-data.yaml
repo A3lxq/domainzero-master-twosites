@@ -1,0 +1,52 @@
+#cloud-config
+# First-boot configuration for the "domainzero-master-twosites" CTF VM
+# (Domain Zero Directory series). Native build -- the first MULTI-HOST
+# box in this VM series. The original Docker/Kubernetes build uses two
+# separate hosts (frontdesk, a real Samba AD DC; backoffice, an
+# internal-only Flask GraphQL API + SSH, reachable only via frontdesk's
+# own TCP relay since it has no published port of its own). A single
+# VM has no network segmentation to speak of, so both hosts' services
+# just run directly on this one guest instead -- frontdesk's own
+# tcp_relay.py becomes unnecessary entirely (there's nothing to relay
+# to; backoffice's SSH and GraphQL API just listen on their own ports,
+# 2222 and 4000, directly), and the security PROPERTY the Docker build
+# achieves via container network isolation (every bug has to be
+# exploited over the network, never assumed via shell access) holds
+# here too, simply because a remote player only ever has network
+# access in the first place -- see vm/README.md for the full reasoning.
+
+hostname: dz-master-twosites
+manage_etc_hosts: true
+
+users:
+  - name: ctfbuilder
+    gecos: "CTF build/maintenance account (instructor-only, key-based)"
+    groups: [sudo]
+    sudo: ["ALL=(ALL) NOPASSWD:ALL"]
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMk3Cikl89sUsEhZX+7jHFZW+WDjRy6IrpF8HSHAS218 ctf-instructor-build-key"
+
+chpasswd:
+  expire: false
+
+ssh_pwauth: false
+disable_root: true
+
+package_update: true
+package_upgrade: false
+packages:
+  - samba
+  - samba-dsdb-modules
+  - samba-vfs-modules
+  - winbind
+  - krb5-user
+  - ldap-utils
+  - python3
+  - python3-venv
+  - python3-pip
+  - sudo
+
+runcmd:
+  - [bash, -c, "echo 'cloud-init base config applied' > /var/log/ctf-cloudinit.log"]
